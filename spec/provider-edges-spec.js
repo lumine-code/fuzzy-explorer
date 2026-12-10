@@ -25,12 +25,28 @@ describe("Fuzzy Explorer independent provider edges", () => {
   });
 
   for (const contract of [
-    { name: "open-external", command: "open-external", method: "openExternal", argument: item },
-    { name: "native-clip", command: "copy-file", method: "copyPaths", argument: [item] },
+    {
+      name: "launcher",
+      version: "1.0.0",
+      command: "choose-opener",
+      method: "open",
+      argument: () => ({ path: item, pane: lumine.workspace.getCenter().getActivePane() }),
+    },
+    {
+      name: "open-external",
+      command: "open-external",
+      method: "openExternal",
+      argument: () => item,
+    },
+    { name: "native-clip", command: "copy-file", method: "copyPaths", argument: () => [item] },
   ]) {
     function offer(label) {
       const api = { [contract.method]: jasmine.createSpy(label).and.resolveTo(true) };
-      const lease = lumine.packages.serviceHub.provide(contract.name, "1.0.0", api);
+      const lease = lumine.packages.serviceHub.provide(
+        contract.name,
+        contract.version ?? "1.0.0",
+        api,
+      );
       leases.push(lease);
       return { api, lease };
     }
@@ -44,7 +60,7 @@ describe("Fuzzy Explorer independent provider edges", () => {
       const newer = offer("newer");
       older.lease.dispose();
       await act();
-      expect(newer.api[contract.method]).toHaveBeenCalledOnceWith(contract.argument);
+      expect(newer.api[contract.method]).toHaveBeenCalledOnceWith(contract.argument());
       expect(older.api[contract.method]).not.toHaveBeenCalled();
     });
 
@@ -53,7 +69,7 @@ describe("Fuzzy Explorer independent provider edges", () => {
       const newer = offer("newer");
       newer.lease.dispose();
       await act();
-      expect(older.api[contract.method]).toHaveBeenCalledOnceWith(contract.argument);
+      expect(older.api[contract.method]).toHaveBeenCalledOnceWith(contract.argument());
       expect(newer.api[contract.method]).not.toHaveBeenCalled();
     });
 
@@ -61,7 +77,7 @@ describe("Fuzzy Explorer independent provider edges", () => {
       const older = offer("older");
       const newer = offer("newer");
       await act();
-      expect(newer.api[contract.method]).toHaveBeenCalledOnceWith(contract.argument);
+      expect(newer.api[contract.method]).toHaveBeenCalledOnceWith(contract.argument());
       expect(older.api[contract.method]).not.toHaveBeenCalled();
     });
   }

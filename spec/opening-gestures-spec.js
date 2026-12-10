@@ -87,21 +87,18 @@ describe("fuzzy-explorer standard opening gestures", () => {
     return result;
   }
 
-  function chooser(listener = jasmine.createSpy("choose")) {
-    leases.add(lumine.commands.add("lumine-workspace", "launcher:open", listener));
+  function chooser(listener = jasmine.createSpy("choose").and.resolveTo()) {
+    leases.add(lumine.packages.serviceHub.provide("launcher", "1.0.0", { open: listener }));
     return listener;
   }
 
   it("Alt-clicks the clicked row into Launcher without invoking the ordinary action", async () => {
     const choose = chooser();
+    const pane = host.window.getEditorContainer().getActivePane();
     const result = await click(items[1], { altKey: true });
     expect(result.status).toBe("success");
     expect(result.command).toBe("fuzzy-explorer:choose-opener");
-    expect(choose).toHaveBeenCalledTimes(1);
-    expect(choose.calls.mostRecent().args[0].detail.path).toBe(betaPath);
-    expect(choose.calls.mostRecent().args[0].target).toBe(
-      lumine.workspace.getMainWindow().getElement(),
-    );
+    expect(choose).toHaveBeenCalledOnceWith({ path: betaPath, pane });
     expect(open).not.toHaveBeenCalled();
     expect(lumine.application.openWindow).not.toHaveBeenCalled();
     expect(external.openExternal).not.toHaveBeenCalled();
@@ -123,7 +120,7 @@ describe("fuzzy-explorer standard opening gestures", () => {
     const result = await finished;
     expect(result.command).toBe("fuzzy-explorer:choose-opener");
     expect(choose).toHaveBeenCalledTimes(1);
-    expect(choose.calls.mostRecent().args[0].detail.path).toBe(betaPath);
+    expect(choose.calls.mostRecent().args[0].path).toBe(betaPath);
     expect(open).not.toHaveBeenCalled();
     expect(lumine.application.openWindow).not.toHaveBeenCalled();
   });

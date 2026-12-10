@@ -1,5 +1,5 @@
 describe("fuzzy-explorer recent files", () => {
-  let main, workspaceElement;
+  let main, workspaceElement, launcherLease;
 
   beforeEach(async () => {
     workspaceElement = lumine.views.getView(lumine.workspace);
@@ -20,6 +20,8 @@ describe("fuzzy-explorer recent files", () => {
   });
 
   afterEach(async () => {
+    launcherLease?.dispose();
+    launcherLease = null;
     // The main module is a singleton across the suite, so a service stubbed
     // into it has to be taken back out.
     main.openExternalService = null;
@@ -141,8 +143,8 @@ describe("fuzzy-explorer recent files", () => {
 
   it("opens the chooser for the Alt-clicked entry even without an external service", async () => {
     const open = spyOn(lumine.workspace, "open").and.returnValue(Promise.resolve());
-    const choose = jasmine.createSpy("choose opener");
-    const command = lumine.commands.add("lumine-workspace", "launcher:open", choose);
+    const choose = jasmine.createSpy("choose opener").and.resolveTo();
+    launcherLease = lumine.packages.serviceHub.provide("launcher", "1.0.0", { open: choose });
     const selectList = await showList();
     const index = selectList.getDisplayedItems().indexOf("/tmp/gamma.txt");
     const row = selectList.getElement().querySelectorAll("li[role='option']")[index];
@@ -152,11 +154,10 @@ describe("fuzzy-explorer recent files", () => {
       new MouseEvent("click", { altKey: true, button: 0, bubbles: true, cancelable: true }),
     );
     const result = await action;
-    command.dispose();
 
     expect(result.command).toBe("fuzzy-explorer:choose-opener");
     expect(choose).toHaveBeenCalledTimes(1);
-    expect(choose.calls.mostRecent().args[0].detail.path).toBe("/tmp/gamma.txt");
+    expect(choose.calls.mostRecent().args[0].path).toBe("/tmp/gamma.txt");
     expect(open).not.toHaveBeenCalled();
     expect(main.recentlyUsed).toEqual([]);
   });

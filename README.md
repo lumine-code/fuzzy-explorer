@@ -57,6 +57,8 @@ Create a config file at the Lumine config path, `explorer.json`, with an array o
 
 ## Services
 
+- `background-tips.provider`: provided to explain how to search configured directories.
+- `launcher`: consumed to choose an opener for the selected entry.
 - `open-external`: consumed to open files with the configured external application.
 - `native-clip`: consumed to cut, copy and paste files through the system clipboard.
 
