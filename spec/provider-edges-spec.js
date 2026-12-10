@@ -8,7 +8,6 @@ describe("Fuzzy Explorer independent provider edges", () => {
     for (const method of ["openExternal", "openPath", "showItemInFolder"])
       if (!jasmine.isSpy(shell[method])) spyOn(shell, method).and.resolveTo();
     spyOn(lumine.application, "openWindow").and.resolveTo();
-    spyOn(lumine.packages, "requestService").and.resolveTo(null);
     main = (await lumine.packages.activatePackage("fuzzy-explorer")).mainModule;
     main.ensureSelectList();
     await main.selectList.update({ items: [item] });

@@ -1,5 +1,5 @@
 describe("fuzzy-explorer item actions", () => {
-  let main;
+  let main, clipboardLease;
   const selectedPath = __filename;
 
   beforeEach(async () => {
@@ -13,6 +13,8 @@ describe("fuzzy-explorer item actions", () => {
   });
 
   afterEach(async () => {
+    clipboardLease?.dispose();
+    clipboardLease = null;
     await lumine.packages.deactivatePackage("fuzzy-explorer");
   });
 
@@ -101,19 +103,49 @@ describe("fuzzy-explorer item actions", () => {
     expect(lumine.workspace.open).toHaveBeenCalled();
   });
 
-  it("requests native-clip before the first file clipboard action", async () => {
-    const nativeClip = { copyPaths: jasmine.createSpy("copyPaths").and.resolveTo(true) };
-    let delivery;
-    const request = spyOn(lumine.packages, "requestService").and.callFake(async () => {
-      delivery = main.consumeNativeClip(nativeClip);
-      return true;
-    });
+  it("uses the published clipboard service for the selected file and paste directory", async () => {
+    const nativeClip = {
+      copyPaths: jasmine.createSpy("copyPaths").and.resolveTo(true),
+      cutPaths: jasmine.createSpy("cutPaths").and.resolveTo(true),
+      pasteInto: jasmine.createSpy("pasteInto").and.resolveTo(false),
+    };
+    clipboardLease = lumine.packages.serviceHub.provide("native-clip", "1.0.0", nativeClip);
+    const context = { item: selectedPath };
 
-    expect(await main.performAction("clip", { effect: "copy" }, { item: selectedPath })).toBe(true);
+    expect(await main.performAction("clip", { effect: "copy" }, context)).toBe(true);
+    expect(await main.performAction("clip", { effect: "cut" }, context)).toBe(true);
+    expect(await main.performAction("paste", {}, context)).toBe(false);
 
-    expect(request).toHaveBeenCalledWith("native-clip", "^1.0.0");
-    expect(nativeClip.copyPaths).toHaveBeenCalledWith([selectedPath]);
-    delivery.dispose();
+    expect(nativeClip.copyPaths).toHaveBeenCalledOnceWith([selectedPath]);
+    expect(nativeClip.cutPaths).toHaveBeenCalledOnceWith([selectedPath]);
+    expect(nativeClip.pasteInto).toHaveBeenCalledOnceWith([__dirname]);
+  });
+
+  it("warns about clipboard actions after the service is withdrawn", async () => {
+    const nativeClip = {
+      copyPaths: jasmine.createSpy("copyPaths"),
+      pasteInto: jasmine.createSpy("pasteInto"),
+    };
+    clipboardLease = lumine.packages.serviceHub.provide("native-clip", "1.0.0", nativeClip);
+    clipboardLease.dispose();
+    const warn = spyOn(lumine.notifications, "addWarning");
+    const context = { item: selectedPath };
+
+    expect(await main.performAction("clip", { effect: "copy" }, context)).toBe(false);
+    expect(await main.performAction("paste", {}, context)).toBe(false);
+
+    expect(warn.calls.allArgs()).toEqual([
+      [
+        "System clipboard service not available",
+        { detail: "The native-clip package is required for Cut/Copy file operations" },
+      ],
+      [
+        "System clipboard service not available",
+        { detail: "The native-clip package is required for Paste file operations" },
+      ],
+    ]);
+    expect(nativeClip.copyPaths).not.toHaveBeenCalled();
+    expect(nativeClip.pasteInto).not.toHaveBeenCalled();
   });
 
   it("shows the shared action palette as a flow step and runs against the master list", async () => {
