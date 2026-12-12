@@ -54,6 +54,24 @@ describe("fuzzy-explorer captured editor availability", () => {
     main.windowLists.delete(secondWindow);
   });
 
+  it("does not restore a directory result from a retired index over a new file", async () => {
+    const fs = require("node:fs");
+    const old = Promise.withResolvers();
+    const current = Promise.withResolvers();
+    const stat = spyOn(fs.promises, "lstat").and.returnValues(old.promise, current.promise);
+    const path = "/shared/replaced";
+    main.refreshPathKind(path);
+    main.replaceItems([path]);
+    main.refreshPathKind(path);
+    expect(stat).toHaveBeenCalledTimes(2);
+    current.resolve({ isDirectory: () => false });
+    await flushMicrotasks();
+    expect(main.pathKinds.get(path)).toBeFalse();
+    old.resolve({ isDirectory: () => true });
+    await flushMicrotasks();
+    expect(main.pathKinds.get(path)).toBeFalse();
+  });
+
   it("uses cached directory metadata in action predicates", () => {
     main.pathKinds.set("/cached/folder", true);
     const fs = require("node:fs"),

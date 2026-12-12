@@ -30,6 +30,18 @@ describe("fuzzy-explorer asynchronous list publication", () => {
     expect(settled).toBe(true);
   });
 
+  it("rechecks a preserved selection when replacing the index", async () => {
+    const host = main.selectListHost;
+    spyOn(host, "isVisible").and.returnValue(true);
+    spyOn(main.selectList, "update").and.resolveTo();
+    spyOn(main.selectList, "getSelectedItem").and.returnValue("alpha");
+    const check = spyOn(main, "refreshPathKind");
+    main.pathKinds.set("alpha", true);
+    main.replaceItems(["alpha", "beta"]);
+    await main.updateView();
+    expect(check).toHaveBeenCalledOnceWith("alpha");
+  });
+
   it("reports a rejected asynchronous list update", async () => {
     const error = new Error("worker publication failed");
     const failure = Promise.reject(error);
