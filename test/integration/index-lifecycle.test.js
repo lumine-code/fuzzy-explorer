@@ -2,7 +2,6 @@ const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
-const temp = require("@lumine-code/fs-temp").track();
 
 describe("fuzzy-explorer index lifetime", () => {
   let main, directory, configPath, cachePath, stablePath, nextPath, crawls, broadcast;
@@ -14,7 +13,7 @@ describe("fuzzy-explorer index lifetime", () => {
 
   beforeEach(async (t) => {
     globalThis.attachToDOM(lumine.views.getView(lumine.workspace));
-    directory = fs.realpathSync.native(temp.mkdirSync("fuzzy-explorer-index-"));
+    directory = fs.realpathSync.native(globalThis.createTempDirectory("fuzzy-explorer-index-"));
     stablePath = path.join(directory, "stable.js");
     nextPath = path.join(directory, "next.js");
     fs.writeFileSync(stablePath, "stable");

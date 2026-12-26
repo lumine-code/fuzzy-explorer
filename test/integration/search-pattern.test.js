@@ -2,12 +2,11 @@ const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
-const temp = require("@lumine-code/fs-temp").track();
 
 const searchForPattern = require("../../lib/search-pattern");
 
 function buildFixture() {
-  const dir = fs.realpathSync.native(temp.mkdirSync("fuzzy-explorer-pattern-"));
+  const dir = fs.realpathSync.native(globalThis.createTempDirectory("fuzzy-explorer-pattern-"));
   fs.mkdirSync(path.join(dir, "src"));
   fs.writeFileSync(path.join(dir, "src", "main.js"), "\n");
   return dir;
