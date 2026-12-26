@@ -53,10 +53,7 @@ describe("fuzzy-explorer captured editor availability", () => {
     resolve({ isDirectory: () => true });
     await flushMicrotasks();
     assert.equal(main.pathKinds.get("/shared/folder"), true);
-    assert.deepEqual(
-      second.model.update.mock.calls.map((call) => call.arguments),
-      [[{}]],
-    );
+    assert.deepEqual(globalThis.callArgs(second.model.update), [[{}]]);
     main.windowLists.delete(secondWindow);
   });
 

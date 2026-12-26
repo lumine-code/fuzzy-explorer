@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 describe("fuzzy-explorer asynchronous list publication", () => {
   let main, release;
   beforeEach(async () => {
@@ -42,10 +41,7 @@ describe("fuzzy-explorer asynchronous list publication", () => {
     main.pathKinds.set("alpha", true);
     main.replaceItems(["alpha", "beta"]);
     await main.updateView();
-    assert.deepEqual(
-      check.mock.calls.map((call) => call.arguments),
-      [["alpha"]],
-    );
+    assert.deepEqual(globalThis.callArgs(check), [["alpha"]]);
   });
 
   it("reports a rejected asynchronous list update", async (t) => {
@@ -57,18 +53,10 @@ describe("fuzzy-explorer asynchronous list publication", () => {
     t.mock.method(main.selectList, "update", () => updateResult2);
     const report = t.mock.method(lumine.notifications, "addError", () => {});
     await main.updateView(true);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        report.mock.calls,
-        [
-          "Unable to update explorer files.",
-          {
-            detail: error.message,
-            dismissable: true,
-          },
-        ],
-      ),
-    );
+    globalThis.assertCalledWith(report, "Unable to update explorer files.", {
+      detail: error.message,
+      dismissable: true,
+    });
   });
 
   it("ignores a failure from an update whose package has been deactivated", async (t) => {
@@ -94,18 +82,10 @@ describe("fuzzy-explorer asynchronous list publication", () => {
     });
     const report = t.mock.method(lumine.notifications, "addError", () => {});
     await main.updateView(true);
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        report.mock.calls,
-        [
-          "Unable to update explorer files.",
-          {
-            detail: "invalid source",
-            dismissable: true,
-          },
-        ],
-      ),
-    );
+    globalThis.assertCalledWith(report, "Unable to update explorer files.", {
+      detail: "invalid source",
+      dismissable: true,
+    });
   });
 
   it("preserves a replacement snapshot queued by a list observer", async (t) => {

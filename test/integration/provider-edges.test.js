@@ -62,10 +62,7 @@ describe("Fuzzy Explorer independent provider edges", () => {
       const newer = offer(t);
       older.lease.dispose();
       await act();
-      assert.deepEqual(
-        newer.api[contract.method].mock.calls.map((call) => call.arguments),
-        [[contract.argument()]],
-      );
+      assert.deepEqual(globalThis.callArgs(newer.api[contract.method]), [[contract.argument()]]);
       assert.equal(older.api[contract.method].mock.callCount(), 0);
     });
 
@@ -74,10 +71,7 @@ describe("Fuzzy Explorer independent provider edges", () => {
       const newer = offer(t);
       newer.lease.dispose();
       await act();
-      assert.deepEqual(
-        older.api[contract.method].mock.calls.map((call) => call.arguments),
-        [[contract.argument()]],
-      );
+      assert.deepEqual(globalThis.callArgs(older.api[contract.method]), [[contract.argument()]]);
       assert.equal(newer.api[contract.method].mock.callCount(), 0);
     });
 
@@ -85,10 +79,7 @@ describe("Fuzzy Explorer independent provider edges", () => {
       const older = offer(t);
       const newer = offer(t);
       await act();
-      assert.deepEqual(
-        newer.api[contract.method].mock.calls.map((call) => call.arguments),
-        [[contract.argument()]],
-      );
+      assert.deepEqual(globalThis.callArgs(newer.api[contract.method]), [[contract.argument()]]);
       assert.equal(older.api[contract.method].mock.callCount(), 0);
     });
   }

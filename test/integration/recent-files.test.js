@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 describe("fuzzy-explorer recent files", () => {
   let main, workspaceElement, launcherLease;
 
@@ -111,21 +110,13 @@ describe("fuzzy-explorer recent files", () => {
     t.mock.method(lumine.clipboard, "write", () => {});
 
     await selectList.runAction("fuzzy-explorer:open-external");
-    assert.ok(
-      main.openExternalService.openExternal.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["/tmp/alpha.txt"]),
-      ),
-    );
+    globalThis.assertCalledWith(main.openExternalService.openExternal, "/tmp/alpha.txt");
     assert.deepEqual(main.recentlyUsed, ["/tmp/alpha.txt"]);
 
     await showList();
     await selectList.selectItem("/tmp/alpha.txt");
     await selectList.runAction("fuzzy-explorer:copy-absolute-path");
-    assert.ok(
-      lumine.clipboard.write.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["/tmp/alpha.txt"]),
-      ),
-    );
+    globalThis.assertCalledWith(lumine.clipboard.write, "/tmp/alpha.txt");
     assert.deepEqual(main.recentlyUsed, ["/tmp/alpha.txt"]);
   });
 
@@ -150,11 +141,7 @@ describe("fuzzy-explorer recent files", () => {
     );
     await action;
 
-    assert.ok(
-      main.openExternalService.openExternal.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["/tmp/gamma.txt"]),
-      ),
-    );
+    globalThis.assertCalledWith(main.openExternalService.openExternal, "/tmp/gamma.txt");
     assert.equal(open.mock.callCount(), 0);
     assert.deepEqual(main.recentlyUsed, ["/tmp/gamma.txt"]);
   });

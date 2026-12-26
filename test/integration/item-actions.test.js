@@ -122,18 +122,9 @@ describe("fuzzy-explorer item actions", () => {
     assert.equal(await main.performAction("clip", { effect: "cut" }, context), true);
     assert.equal(await main.performAction("paste", {}, context), false);
 
-    assert.deepEqual(
-      nativeClip.copyPaths.mock.calls.map((call) => call.arguments),
-      [[[selectedPath]]],
-    );
-    assert.deepEqual(
-      nativeClip.cutPaths.mock.calls.map((call) => call.arguments),
-      [[[selectedPath]]],
-    );
-    assert.deepEqual(
-      nativeClip.pasteInto.mock.calls.map((call) => call.arguments),
-      [[[__dirname]]],
-    );
+    assert.deepEqual(globalThis.callArgs(nativeClip.copyPaths), [[[selectedPath]]]);
+    assert.deepEqual(globalThis.callArgs(nativeClip.cutPaths), [[[selectedPath]]]);
+    assert.deepEqual(globalThis.callArgs(nativeClip.pasteInto), [[[__dirname]]]);
   });
 
   it("warns about clipboard actions after the service is withdrawn", async (t) => {
@@ -149,19 +140,16 @@ describe("fuzzy-explorer item actions", () => {
     assert.equal(await main.performAction("clip", { effect: "copy" }, context), false);
     assert.equal(await main.performAction("paste", {}, context), false);
 
-    assert.deepEqual(
-      warn.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(warn), [
       [
-        [
-          "System clipboard service not available",
-          { detail: "The native-clip package is required for Cut/Copy file operations" },
-        ],
-        [
-          "System clipboard service not available",
-          { detail: "The native-clip package is required for Paste file operations" },
-        ],
+        "System clipboard service not available",
+        { detail: "The native-clip package is required for Cut/Copy file operations" },
       ],
-    );
+      [
+        "System clipboard service not available",
+        { detail: "The native-clip package is required for Paste file operations" },
+      ],
+    ]);
     assert.equal(nativeClip.copyPaths.mock.callCount(), 0);
     assert.equal(nativeClip.pasteInto.mock.callCount(), 0);
   });

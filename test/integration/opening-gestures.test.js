@@ -100,10 +100,7 @@ describe("fuzzy-explorer standard opening gestures", () => {
     const result = await click(items[1], { altKey: true });
     assert.equal(result.status, "success");
     assert.equal(result.command, "fuzzy-explorer:choose-opener");
-    assert.deepEqual(
-      choose.mock.calls.map((call) => call.arguments),
-      [[{ path: betaPath, pane }]],
-    );
+    assert.deepEqual(globalThis.callArgs(choose), [[{ path: betaPath, pane }]]);
     assert.equal(open.mock.callCount(), 0);
     assert.equal(lumine.application.openWindow.mock.callCount(), 0);
     assert.equal(external.openExternal.mock.callCount(), 0);
@@ -158,10 +155,7 @@ describe("fuzzy-explorer standard opening gestures", () => {
     const result = await click(items[1], { ctrlKey: true, altKey: true });
     assert.equal(result.command, "fuzzy-explorer:open-external");
     assert.equal(result.status, "success");
-    assert.deepEqual(
-      external.openExternal.mock.calls.map((call) => call.arguments),
-      [[betaPath]],
-    );
+    assert.deepEqual(globalThis.callArgs(external.openExternal), [[betaPath]]);
     assert.equal(external.showInFolder.mock.callCount(), 0);
     assert.equal(open.mock.callCount(), 0);
     assert.equal(lumine.application.openWindow.mock.callCount(), 0);
@@ -171,10 +165,7 @@ describe("fuzzy-explorer standard opening gestures", () => {
     const result = await click(items[1], { altKey: true, shiftKey: true });
     assert.equal(result.command, "fuzzy-explorer:show-in-folder");
     assert.equal(result.status, "success");
-    assert.deepEqual(
-      external.showInFolder.mock.calls.map((call) => call.arguments),
-      [[betaPath]],
-    );
+    assert.deepEqual(globalThis.callArgs(external.showInFolder), [[betaPath]]);
     assert.equal(external.openExternal.mock.callCount(), 0);
     assert.equal(open.mock.callCount(), 0);
     assert.equal(lumine.application.openWindow.mock.callCount(), 0);

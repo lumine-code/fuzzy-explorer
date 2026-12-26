@@ -1,6 +1,5 @@
 const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 describe("fuzzy-explorer cache synchronization", () => {
   let main;
 
@@ -29,10 +28,10 @@ describe("fuzzy-explorer cache synchronization", () => {
 
     main.notifyCacheUpdate();
 
-    assert.ok(
-      lumine.window.broadcast.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["fuzzy-explorer:cache-updated", "fingerprint"]),
-      ),
+    globalThis.assertCalledWith(
+      lumine.window.broadcast,
+      "fuzzy-explorer:cache-updated",
+      "fingerprint",
     );
   });
 });
