@@ -64,10 +64,7 @@ describe("fuzzy-explorer captured editor availability", () => {
     const stat = t.mock.method(
       fs.promises,
       "lstat",
-      (
-        (values) => () =>
-          values.shift()
-      )([old.promise, current.promise]),
+      globalThis.mockResult.sequence([old.promise, current.promise]),
     );
     const path = "/shared/replaced";
     main.refreshPathKind(path);
