@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -6,9 +8,8 @@ const { CompositeDisposable } = require("lumine");
 describe("fuzzy-explorer standard opening gestures", () => {
   let owner, host, model, items, scratch, alphaPath, betaPath, leases, external, open;
 
-  beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+  beforeEach(async (t) => {
+    globalThis.attachToDOM(lumine.workspace.getElement());
     scratch = fs.realpathSync.native(
       fs.mkdtempSync(path.join(os.tmpdir(), "fuzzy-explorer-gestures-")),
     );
@@ -21,15 +22,16 @@ describe("fuzzy-explorer standard opening gestures", () => {
     owner = main;
     items = [alphaPath, betaPath];
     owner.items = items;
-    spyOn(owner, "listSnapshot").and.returnValue({ items });
+    const listSnapshotResult = { items };
+    t.mock.method(owner, "listSnapshot", () => listSnapshotResult);
     host = owner.ensureSelectList();
     external = {
-      openExternal: jasmine.createSpy("openExternal").and.resolveTo(""),
-      showInFolder: jasmine.createSpy("showInFolder").and.resolveTo(""),
+      openExternal: t.mock.fn(async () => ""),
+      showInFolder: t.mock.fn(async () => ""),
     };
     owner.openExternalService = external;
-    spyOn(lumine.application, "openWindow").and.resolveTo();
-    open = spyOn(lumine.workspace, "open").and.callThrough();
+    t.mock.method(lumine.application, "openWindow", async () => {});
+    open = t.mock.method(lumine.workspace, "open");
     model = host.getModel();
     await host.show();
     await model.selectItem(items[0]);
@@ -87,25 +89,28 @@ describe("fuzzy-explorer standard opening gestures", () => {
     return result;
   }
 
-  function chooser(listener = jasmine.createSpy("choose").and.resolveTo()) {
+  function chooser(t, listener = t.mock.fn(async () => {})) {
     leases.add(lumine.packages.serviceHub.provide("launcher", "1.0.0", { open: listener }));
     return listener;
   }
 
-  it("Alt-clicks the clicked row into Launcher without invoking the ordinary action", async () => {
-    const choose = chooser();
+  it("Alt-clicks the clicked row into Launcher without invoking the ordinary action", async (t) => {
+    const choose = chooser(t);
     const pane = host.window.getEditorContainer().getActivePane();
     const result = await click(items[1], { altKey: true });
-    expect(result.status).toBe("success");
-    expect(result.command).toBe("fuzzy-explorer:choose-opener");
-    expect(choose).toHaveBeenCalledOnceWith({ path: betaPath, pane });
-    expect(open).not.toHaveBeenCalled();
-    expect(lumine.application.openWindow).not.toHaveBeenCalled();
-    expect(external.openExternal).not.toHaveBeenCalled();
+    assert.equal(result.status, "success");
+    assert.equal(result.command, "fuzzy-explorer:choose-opener");
+    assert.deepEqual(
+      choose.mock.calls.map((call) => call.arguments),
+      [[{ path: betaPath, pane }]],
+    );
+    assert.equal(open.mock.callCount(), 0);
+    assert.equal(lumine.application.openWindow.mock.callCount(), 0);
+    assert.equal(external.openExternal.mock.callCount(), 0);
   });
 
-  it("opens the selected item chooser through Alt-Enter", async () => {
-    const choose = chooser();
+  it("opens the selected item chooser through Alt-Enter", async (t) => {
+    const choose = chooser(t);
     await model.selectItem(items[1]);
     const finished = nextAction();
     const event = new KeyboardEvent("keydown", {
@@ -118,11 +123,11 @@ describe("fuzzy-explorer standard opening gestures", () => {
     Object.defineProperty(event, "target", { value: model.getQueryEditor().getElement() });
     lumine.keymaps.handleKeyboardEvent(event);
     const result = await finished;
-    expect(result.command).toBe("fuzzy-explorer:choose-opener");
-    expect(choose).toHaveBeenCalledTimes(1);
-    expect(choose.calls.mostRecent().args[0].path).toBe(betaPath);
-    expect(open).not.toHaveBeenCalled();
-    expect(lumine.application.openWindow).not.toHaveBeenCalled();
+    assert.equal(result.command, "fuzzy-explorer:choose-opener");
+    assert.equal(choose.mock.callCount(), 1);
+    assert.equal(choose.mock.calls.at(-1).arguments[0].path, betaPath);
+    assert.equal(open.mock.callCount(), 0);
+    assert.equal(lumine.application.openWindow.mock.callCount(), 0);
   });
 
   it("keeps the finder's opening pane when another pane becomes active before Alt-click", async () => {
@@ -130,19 +135,19 @@ describe("fuzzy-explorer standard opening gestures", () => {
     const openingPane = host.window.getEditorContainer().getActivePane();
     const otherPane = openingPane.splitRight();
     otherPane.activate();
-    expect(host.window.getEditorContainer().getActivePane()).toBe(otherPane);
+    assert.equal(host.window.getEditorContainer().getActivePane(), otherPane);
     try {
       const result = await click(items[1], { altKey: true });
-      expect(result.status).toBe("success");
+      assert.equal(result.status, "success");
       const child = nativeChooser.pickers.get(host.window);
-      expect(child.context.path).toBe(betaPath);
-      expect(child.context.pane).toBe(openingPane);
+      assert.equal(child.context.path, betaPath);
+      assert.equal(child.context.pane, openingPane);
       await child.host.getModel().selectItemById("text-editor");
-      expect((await child.host.getModel().confirmSelection()).status).toBe("success");
+      assert.equal((await child.host.getModel().confirmSelection()).status, "success");
       const editor = openingPane.getItems().find((item) => item.getPath?.() === betaPath);
-      expect(editor.getText()).toBe("Beta content\n");
-      expect(lumine.workspace.paneForItem(editor)).toBe(openingPane);
-      expect(otherPane.getItems()).toEqual([]);
+      assert.equal(editor.getText(), "Beta content\n");
+      assert.equal(lumine.workspace.paneForItem(editor), openingPane);
+      assert.deepEqual(otherPane.getItems(), []);
     } finally {
       await lumine.packages.deactivatePackage("launcher");
       otherPane.destroy();
@@ -151,36 +156,47 @@ describe("fuzzy-explorer standard opening gestures", () => {
 
   it("Ctrl-Alt-clicks only the external action for the clicked item", async () => {
     const result = await click(items[1], { ctrlKey: true, altKey: true });
-    expect(result.command).toBe("fuzzy-explorer:open-external");
-    expect(result.status).toBe("success");
-    expect(external.openExternal.calls.allArgs()).toEqual([[betaPath]]);
-    expect(external.showInFolder).not.toHaveBeenCalled();
-    expect(open).not.toHaveBeenCalled();
-    expect(lumine.application.openWindow).not.toHaveBeenCalled();
+    assert.equal(result.command, "fuzzy-explorer:open-external");
+    assert.equal(result.status, "success");
+    assert.deepEqual(
+      external.openExternal.mock.calls.map((call) => call.arguments),
+      [[betaPath]],
+    );
+    assert.equal(external.showInFolder.mock.callCount(), 0);
+    assert.equal(open.mock.callCount(), 0);
+    assert.equal(lumine.application.openWindow.mock.callCount(), 0);
   });
 
   it("Alt-Shift-clicks only the reveal action for the clicked item", async () => {
     const result = await click(items[1], { altKey: true, shiftKey: true });
-    expect(result.command).toBe("fuzzy-explorer:show-in-folder");
-    expect(result.status).toBe("success");
-    expect(external.showInFolder.calls.allArgs()).toEqual([[betaPath]]);
-    expect(external.openExternal).not.toHaveBeenCalled();
-    expect(open).not.toHaveBeenCalled();
-    expect(lumine.application.openWindow).not.toHaveBeenCalled();
+    assert.equal(result.command, "fuzzy-explorer:show-in-folder");
+    assert.equal(result.status, "success");
+    assert.deepEqual(
+      external.showInFolder.mock.calls.map((call) => call.arguments),
+      [[betaPath]],
+    );
+    assert.equal(external.openExternal.mock.callCount(), 0);
+    assert.equal(open.mock.callCount(), 0);
+    assert.equal(lumine.application.openWindow.mock.callCount(), 0);
   });
 
-  it("retains the picker and its native error after chooser failure", async () => {
-    chooser(jasmine.createSpy("failed chooser").and.rejectWith(new Error("Chooser failed")));
+  it("retains the picker and its native error after chooser failure", async (t) => {
+    chooser(
+      t,
+      t.mock.fn(async () => {
+        throw new Error("Chooser failed");
+      }),
+    );
     const result = await click(items[1], { altKey: true });
-    expect(result.status).toBe("error");
-    expect(model.getStatus()).toEqual({ type: "error", message: "Chooser failed" });
-    expect(host.isVisible()).toBe(true);
-    expect(open).not.toHaveBeenCalled();
-    expect(lumine.application.openWindow).not.toHaveBeenCalled();
+    assert.equal(result.status, "error");
+    assert.deepEqual(model.getStatus(), { type: "error", message: "Chooser failed" });
+    assert.equal(host.isVisible(), true);
+    assert.equal(open.mock.callCount(), 0);
+    assert.equal(lumine.application.openWindow.mock.callCount(), 0);
   });
 
-  it("removes modifier listeners when a filtered row is retired", async () => {
-    const choose = chooser();
+  it("removes modifier listeners when a filtered row is retired", async (t) => {
+    const choose = chooser(t);
     const retired = targetRow(items[1]);
     await model.setQuery("Alpha");
     const event = new MouseEvent("click", {
@@ -191,10 +207,10 @@ describe("fuzzy-explorer standard opening gestures", () => {
     });
     retired.querySelector(".primary-line").dispatchEvent(event);
     await flushMicrotasks();
-    expect(event.defaultPrevented).toBe(false);
-    expect(choose).not.toHaveBeenCalled();
-    expect(open).not.toHaveBeenCalled();
-    expect(external.openExternal).not.toHaveBeenCalled();
+    assert.equal(event.defaultPrevented, false);
+    assert.equal(choose.mock.callCount(), 0);
+    assert.equal(open.mock.callCount(), 0);
+    assert.equal(external.openExternal.mock.callCount(), 0);
   });
 
   it("resolves the standard opener and system-action keys locally", () => {
@@ -204,7 +220,8 @@ describe("fuzzy-explorer standard opening gestures", () => {
       ["ctrl-alt-enter", "fuzzy-explorer:open-external"],
       ["alt-shift-enter", "fuzzy-explorer:show-in-folder"],
     ])
-      expect(lumine.keymaps.findKeyBindings({ target: input, keystrokes })[0]?.command).toBe(
+      assert.equal(
+        lumine.keymaps.findKeyBindings({ target: input, keystrokes })[0]?.command,
         command,
       );
   });
@@ -212,8 +229,8 @@ describe("fuzzy-explorer standard opening gestures", () => {
   for (const ctrlKey of [false, true])
     it(
       "uses " + (ctrlKey ? "Ctrl-Shift-click" : "Shift-click") + " only to select the clicked row",
-      async () => {
-        const actions = jasmine.createSpy("finished action");
+      async (t) => {
+        const actions = t.mock.fn();
         const lease = model.onDidFinishAction(actions);
         const event = new MouseEvent("click", {
           bubbles: true,
@@ -225,30 +242,32 @@ describe("fuzzy-explorer standard opening gestures", () => {
         targetRow(items[1]).querySelector(".primary-line").dispatchEvent(event);
         await flushMicrotasks();
         lease.dispose();
-        expect(model.getItemId(model.getSelectedItem())).toBe(model.getItemId(items[1]));
-        expect(event.defaultPrevented).toBe(true);
-        expect(actions).not.toHaveBeenCalled();
-        expect(host.isVisible()).toBe(true);
-        expect(lumine.application.openWindow).not.toHaveBeenCalled();
-        expect(open).not.toHaveBeenCalled();
-        expect(external.openExternal).not.toHaveBeenCalled();
-        expect(external.showInFolder).not.toHaveBeenCalled();
+        assert.equal(model.getItemId(model.getSelectedItem()), model.getItemId(items[1]));
+        assert.equal(event.defaultPrevented, true);
+        assert.equal(actions.mock.callCount(), 0);
+        assert.equal(host.isVisible(), true);
+        assert.equal(lumine.application.openWindow.mock.callCount(), 0);
+        assert.equal(open.mock.callCount(), 0);
+        assert.equal(external.openExternal.mock.callCount(), 0);
+        assert.equal(external.showInFolder.mock.callCount(), 0);
       },
     );
 
   it("exposes no Open Pending command or obsolete Enter alias", () => {
     const input = model.getQueryEditor().getElement();
-    expect(
+    assert.equal(
       lumine.commands
         .findCommands({ target: input })
         .some(({ name }) => name === "fuzzy-explorer:open-pending"),
-    ).toBe(false);
+      false,
+    );
     for (const keystrokes of ["shift-enter", "ctrl-shift-enter"]) {
-      expect(
+      assert.equal(
         lumine.keymaps
           .findKeyBindings({ target: input, keystrokes })
           .some((binding) => binding.command.startsWith("fuzzy-explorer:")),
-      ).toBe(false);
+        false,
+      );
     }
   });
 
@@ -256,13 +275,13 @@ describe("fuzzy-explorer standard opening gestures", () => {
     it("keeps default file opening governed by the preview setting " + pending, async () => {
       lumine.config.set("core.allowPendingPaneItems", pending);
       const result = await click(items[1], {});
-      expect(result.status).toBe("success");
-      expect(result.command).toBe("fuzzy-explorer:open");
-      expect(open).toHaveBeenCalledTimes(1);
-      expect(open.calls.mostRecent().args[1].pending).toBe(pending);
-      expect(open.calls.mostRecent().args[1].opener).toBeUndefined();
-      const editor = await open.calls.mostRecent().returnValue;
-      expect(editor.getText()).toBe("Beta content\n");
-      expect(lumine.workspace.paneForItem(editor).getPendingItem() === editor).toBe(pending);
+      assert.equal(result.status, "success");
+      assert.equal(result.command, "fuzzy-explorer:open");
+      assert.equal(open.mock.callCount(), 1);
+      assert.equal(open.mock.calls.at(-1).arguments[1].pending, pending);
+      assert.equal(open.mock.calls.at(-1).arguments[1].opener, undefined);
+      const editor = await open.mock.calls.at(-1).result;
+      assert.equal(editor.getText(), "Beta content\n");
+      assert.equal(lumine.workspace.paneForItem(editor).getPendingItem() === editor, pending);
     });
 });

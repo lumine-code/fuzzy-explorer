@@ -1,7 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("window-local fuzzy-explorer dialogs", () => {
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("fuzzy-explorer");
   });
   afterEach(async () => {
@@ -20,15 +21,15 @@ describe("window-local fuzzy-explorer dialogs", () => {
     const main = lumine.packages.getActivePackage("fuzzy-explorer").mainModule;
     const localHost = main.windowLists.get(mainWindow).host;
     const remoteHost = main.windowLists.get(extra).host;
-    expect(localHost.isVisible()).toBe(true);
-    expect(remoteHost.isVisible()).toBe(true);
-    expect(remoteHost.getModel().getElement().ownerDocument).toBe(extra.getDocument());
+    assert.equal(localHost.isVisible(), true);
+    assert.equal(remoteHost.isVisible(), true);
+    assert.equal(remoteHost.getModel().getElement().ownerDocument, extra.getDocument());
     await localHost.getModel().setQuery("first");
     await remoteHost.getModel().setQuery("second");
-    expect(localHost.getModel().getQuery()).toBe("first");
-    expect(remoteHost.getModel().getQuery()).toBe("second");
+    assert.equal(localHost.getModel().getQuery(), "first");
+    assert.equal(remoteHost.getModel().getQuery(), "second");
     await workspace.attachWindow(extra);
-    expect(main.windowLists.has(extra)).toBe(false);
-    expect(localHost.getModel().getQuery()).toBe("first");
+    assert.equal(main.windowLists.has(extra), false);
+    assert.equal(localHost.getModel().getQuery(), "first");
   });
 });

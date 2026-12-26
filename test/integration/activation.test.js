@@ -1,14 +1,16 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("fuzzy-explorer bootstrap", () => {
   it("keeps its public registrations in the eager JavaScript facade", () => {
-    expect(require("../package.json").engines).toEqual({ lumine: "^1.0.0" });
+    assert.deepEqual(require("../../package.json").engines, { lumine: "^1.0.0" });
   });
 
   it("does not construct the select-list DOM until the toggle command is used", async () => {
     const pack = await lumine.packages.startPackage("fuzzy-explorer");
-    expect(pack.mainModule.selectListHost).toBeNull();
+    assert.equal(pack.mainModule.selectListHost, null);
 
     await lumine.commands.dispatch(lumine.views.getView(lumine.workspace), "fuzzy-explorer:toggle");
-    expect(pack.mainModule.selectListHost).not.toBeNull();
+    assert.notEqual(pack.mainModule.selectListHost, null);
 
     await lumine.packages.deactivatePackage("fuzzy-explorer");
   });

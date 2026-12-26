@@ -1,8 +1,10 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const temp = require("@lumine-code/fs-temp").track();
 
-const searchForPattern = require("../lib/search-pattern");
+const searchForPattern = require("../../lib/search-pattern");
 
 function buildFixture() {
   const dir = fs.realpathSync.native(temp.mkdirSync("fuzzy-explorer-pattern-"));
@@ -19,21 +21,21 @@ describe("fuzzy-explorer search pattern", () => {
   });
 
   it("treats a plain directory as everything under it", () => {
-    expect(searchForPattern(dir)).toEqual({ root: dir, include: "**" });
+    assert.deepEqual(searchForPattern(dir), { root: dir, include: "**" });
   });
 
   it("splits the literal prefix off as the root", () => {
     const search = searchForPattern(path.join(dir, "src", "**", "*.js"));
 
-    expect(search.root).toBe(path.join(dir, "src"));
-    expect(search.include).toBe("**/*.js");
+    assert.equal(search.root, path.join(dir, "src"));
+    assert.equal(search.include, "**/*.js");
   });
 
   it("scopes a file pattern to its parent directory", () => {
     const search = searchForPattern(path.join(dir, "src", "main.js"));
 
-    expect(search.root).toBe(path.join(dir, "src"));
-    expect(search.include).toBe("main.js");
+    assert.equal(search.root, path.join(dir, "src"));
+    assert.equal(search.include, "main.js");
   });
 
   // Windows only: on POSIX a backslash is an ordinary character in a filename,
@@ -42,19 +44,19 @@ describe("fuzzy-explorer search pattern", () => {
     it("accepts backslash separators", () => {
       const search = searchForPattern(`${dir}\\src\\*.js`);
 
-      expect(search.root).toBe(path.join(dir, "src"));
-      expect(search.include).toBe("*.js");
+      assert.equal(search.root, path.join(dir, "src"));
+      assert.equal(search.include, "*.js");
     });
 
     it("splits a backslash path the same way with no glob in it", () => {
       const search = searchForPattern(`${dir}\\src\\main.js`);
 
-      expect(search.root).toBe(path.join(dir, "src"));
-      expect(search.include).toBe("main.js");
+      assert.equal(search.root, path.join(dir, "src"));
+      assert.equal(search.include, "main.js");
     });
   }
 
   it("returns null when the root does not exist", () => {
-    expect(searchForPattern(path.join(dir, "nope", "**"))).toBe(null);
+    assert.equal(searchForPattern(path.join(dir, "nope", "**")), null);
   });
 });

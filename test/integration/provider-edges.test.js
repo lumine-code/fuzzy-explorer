@@ -1,13 +1,16 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Fuzzy Explorer independent provider edges", () => {
   let main, leases;
   const item = "/owned-fuzzy-provider-item.txt";
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"])
-      spyOn(lumine.shell, method).and.resolveTo();
+      t.mock.method(lumine.shell, method, async () => {});
     const shell = require("electron").shell;
     for (const method of ["openExternal", "openPath", "showItemInFolder"])
-      if (!jasmine.isSpy(shell[method])) spyOn(shell, method).and.resolveTo();
-    spyOn(lumine.application, "openWindow").and.resolveTo();
+      if (!(typeof shell[method]?.mock?.callCount === "function"))
+        t.mock.method(shell, method, async () => {});
+    t.mock.method(lumine.application, "openWindow", async () => {});
     main = (await lumine.packages.activatePackage("fuzzy-explorer")).mainModule;
     main.ensureSelectList();
     await main.selectList.update({ items: [item] });
@@ -39,8 +42,8 @@ describe("Fuzzy Explorer independent provider edges", () => {
     },
     { name: "native-clip", command: "copy-file", method: "copyPaths", argument: () => [item] },
   ]) {
-    function offer(label) {
-      const api = { [contract.method]: jasmine.createSpy(label).and.resolveTo(true) };
+    function offer(t) {
+      const api = { [contract.method]: t.mock.fn(async () => true) };
       const lease = lumine.packages.serviceHub.provide(
         contract.name,
         contract.version ?? "1.0.0",
@@ -54,30 +57,39 @@ describe("Fuzzy Explorer independent provider edges", () => {
       await main.selectList.runAction("fuzzy-explorer:" + contract.command);
     }
 
-    it(`keeps the newer ${contract.name} provider when the older edge withdraws`, async () => {
-      const older = offer("older");
-      const newer = offer("newer");
+    it(`keeps the newer ${contract.name} provider when the older edge withdraws`, async (t) => {
+      const older = offer(t);
+      const newer = offer(t);
       older.lease.dispose();
       await act();
-      expect(newer.api[contract.method]).toHaveBeenCalledOnceWith(contract.argument());
-      expect(older.api[contract.method]).not.toHaveBeenCalled();
+      assert.deepEqual(
+        newer.api[contract.method].mock.calls.map((call) => call.arguments),
+        [[contract.argument()]],
+      );
+      assert.equal(older.api[contract.method].mock.callCount(), 0);
     });
 
-    it(`restores the earlier ${contract.name} provider when the newer edge withdraws`, async () => {
-      const older = offer("older");
-      const newer = offer("newer");
+    it(`restores the earlier ${contract.name} provider when the newer edge withdraws`, async (t) => {
+      const older = offer(t);
+      const newer = offer(t);
       newer.lease.dispose();
       await act();
-      expect(older.api[contract.method]).toHaveBeenCalledOnceWith(contract.argument());
-      expect(newer.api[contract.method]).not.toHaveBeenCalled();
+      assert.deepEqual(
+        older.api[contract.method].mock.calls.map((call) => call.arguments),
+        [[contract.argument()]],
+      );
+      assert.equal(newer.api[contract.method].mock.callCount(), 0);
     });
 
-    it(`uses the latest ${contract.name} provider for ordinary actions`, async () => {
-      const older = offer("older");
-      const newer = offer("newer");
+    it(`uses the latest ${contract.name} provider for ordinary actions`, async (t) => {
+      const older = offer(t);
+      const newer = offer(t);
       await act();
-      expect(newer.api[contract.method]).toHaveBeenCalledOnceWith(contract.argument());
-      expect(older.api[contract.method]).not.toHaveBeenCalled();
+      assert.deepEqual(
+        newer.api[contract.method].mock.calls.map((call) => call.arguments),
+        [[contract.argument()]],
+      );
+      assert.equal(older.api[contract.method].mock.callCount(), 0);
     });
   }
 });
