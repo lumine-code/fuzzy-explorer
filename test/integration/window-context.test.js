@@ -24,12 +24,22 @@ describe("window-local fuzzy-explorer dialogs", () => {
     assert.equal(localHost.isVisible(), true);
     assert.equal(remoteHost.isVisible(), true);
     assert.equal(remoteHost.getModel().getElement().ownerDocument, extra.getDocument());
-    await localHost.getModel().setQuery("first");
-    await remoteHost.getModel().setQuery("second");
+    const files = Array.from({ length: 4096 }, (_, index) => "entry-" + index);
+    main.replaceItems([...files, "first", "second"]);
+    main.pending = true;
+    await main.updateView();
+    await Promise.all([
+      localHost.getModel().setQuery("first"),
+      remoteHost.getModel().setQuery("second"),
+    ]);
     assert.equal(localHost.getModel().getQuery(), "first");
     assert.equal(remoteHost.getModel().getQuery(), "second");
+    assert.deepEqual(localHost.getModel().getFilteredItems(), ["first"]);
+    assert.deepEqual(remoteHost.getModel().getFilteredItems(), ["second"]);
     await workspace.attachWindow(extra);
     assert.equal(main.windowLists.has(extra), false);
     assert.equal(localHost.getModel().getQuery(), "first");
+    await localHost.getModel().setQuery("second");
+    assert.equal(localHost.getModel().getSelectedItem(), "second");
   });
 });
